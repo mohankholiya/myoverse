@@ -1,6 +1,8 @@
 # heavy / unrelated
 open-design/
 node_modules/
+agency-agents/
+free-claude-code/
 
 # local artifacts
 index.html.bak-*
@@ -9,3 +11,6 @@ myoverse-app.zip
 
 # vercel link metadata
 .vercel
+
+# claude code local settings
+.claude/

@@ -310,7 +310,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
 .err-card p{font-size:var(--fs-md);color:var(--text-2);line-height:1.5;margin-bottom:var(--s-4)}
 .err-card button{font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:var(--ls-mono);color:var(--on-accent);background:linear-gradient(180deg,var(--amber),var(--ember));padding:var(--s-3) var(--s-5);border-radius:var(--r-sm)}
 .empty-state{font-size:var(--fs-md);color:var(--text-3);font-style:italic;padding:var(--s-4) var(--s-2)}
-.thumb.broken::after,#detail-media.broken::after{content:"◇";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:24px}
+.thumb.broken::after,#detail-media.broken::after,.thumb.placeholder::after,#detail-media.placeholder::after{content:"◇";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:24px}
 
 /* ---------- rail scrim (mobile drawer backdrop) ---------- */
 #scrim{position:fixed;inset:0;z-index:var(--z-rail-toggle);background:rgba(3,6,12,.55);backdrop-filter:blur(2px);opacity:0;transition:opacity var(--dur-base) var(--ease-out)}
@@ -324,23 +324,69 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
 
 @media (max-width:1024px){ #detail{width:min(360px,92vw)} #session{width:min(680px,calc(100vw - 32px))} }
 @media (max-width:760px){
-  #rail{width:206px}
-  #rail-toggle{display:flex}
-  #rail.hidden ~ #rail-toggle{color:var(--amber)}
+  /* topbar: compact, never wraps off-screen */
+  #topbar{height:52px;gap:10px;padding:0 12px}
+  #brand{font-size:var(--fs-xs)}
+  #lang-sel{padding:6px 6px;font-size:var(--fs-xs);max-width:96px}
+  .tb-btn{padding:8px 10px;font-size:var(--fs-xs);letter-spacing:.08em}
   #count-readout{display:none}
-  #heat-src{bottom:auto;top:120px;left:auto;right:16px}
+
+  /* filter rail becomes a true bottom-sheet drawer */
+  #rail{width:min(280px,86vw);top:0;bottom:0;left:0;border-radius:0 var(--r-lg) var(--r-lg) 0;border-left:none}
+  #rail-toggle{display:flex;top:60px;left:12px;width:42px;height:42px;font-size:var(--fs-xl);z-index:var(--z-detail)}
+  #rail.hidden ~ #rail-toggle{color:var(--amber)}
+  #rail .rail-scroll{padding:64px 16px 24px}
+
+  /* heat-source toggle: tucked under the topbar, clear of the rail */
+  #heat-src{bottom:auto;top:60px;left:auto;right:12px}
+  #heat-src button{padding:9px 12px}
   #heat-label{display:none}
+
+  /* detail becomes a full-height sheet */
+  #detail{width:100vw;border-left:none}
+  #detail-head{padding:14px 16px}
+  #detail-scroll{padding:16px 16px calc(var(--s-6) + env(safe-area-inset-bottom))}
+
+  /* scrim behind the rail drawer */
   #rail{z-index:var(--z-detail)}
-  #rail:not(.hidden) ~ #scrim{display:block}
+  #scrim{z-index:calc(var(--z-detail) - 1);display:none}
+  #rail:not(.hidden) ~ #scrim{display:block;opacity:1;pointer-events:auto}
+
+  /* bottom sheets: stack focus cards above the session forge */
+  #focusbar{bottom:0;left:0;right:0;padding:12px 14px 14px;
+    background:linear-gradient(0deg,rgba(6,10,18,.98) 70%,rgba(6,10,18,0));
+    padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  #focus-scroll{gap:8px}
+  .fcard{flex-basis:128px}
+  .fcard .thumb{width:128px;height:96px}
+  body.session-open #focusbar{bottom:calc(158px + env(safe-area-inset-bottom))}
+
+  #session{bottom:calc(var(--s-3) + env(safe-area-inset-bottom));width:calc(100vw - 24px);padding:10px 12px}
+  #session-name{width:120px;font-size:var(--fs-sm)}
+  #session-items{display:none}
+  #session.open #session-items{display:flex}
+  #session-head{gap:8px}
+  #session-export,#session-clear{padding:8px 10px}
 }
 @media (max-width:480px){
-  #detail{width:100vw;border-left:none;padding-right:env(safe-area-inset-right)}
-  #detail-scroll{padding-bottom:calc(var(--s-5) + env(safe-area-inset-bottom))}
-  #session{bottom:calc(var(--s-4) + env(safe-area-inset-bottom))}
-  #brand{font-size:var(--fs-xs)}
-  .tb-btn{padding:var(--s-2) var(--s-3)}
+  #topbar{gap:8px;padding:0 10px}
+  #brand{font-size:9px;letter-spacing:.18em}
+  #lang-sel{display:none}
+  .tb-btn{padding:9px 8px;font-size:9px}
+  #detail-media{aspect-ratio:4/3;max-height:34vh}
+  #detail-name{font-size:var(--fs-lg)}
+  body.session-open #focusbar{bottom:calc(170px + env(safe-area-inset-bottom))}
+  #heat-src button{padding:8px 9px;font-size:10px}
 }
-@media (pointer:coarse){ .chip{padding:var(--s-3) var(--s-2)} .tb-btn,#heat-src button,#focus-close,#session-export,#session-clear{min-height:40px} }
+@media (max-width:380px){
+  .tb-btn#reset-view{display:none}
+}
+@media (pointer:coarse){
+  .chip{padding:var(--s-3) var(--s-2);min-height:40px}
+  .tb-btn,#heat-src button,#focus-close,#session-export,#session-clear,#rail-h button,#detail-add,#detail-close,#eq-more{min-height:40px}
+  .fcard{min-height:40px}
+  #stage canvas{touch-action:none}
+}
 @media (prefers-reduced-motion:reduce){
   #cue{animation:none}
 }
@@ -414,7 +460,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
     <button id="detail-close" aria-label="Close">✕</button>
   </div>
   <div id="detail-scroll">
-    <div id="detail-media"><img id="detail-img" alt=""></div>
+    <div id="detail-media" class="placeholder" aria-hidden="true"></div>
     <div id="detail-name"></div>
     <div class="d-chips" id="detail-chips"></div>
     <div class="d-legend"><span class="lg hot">■ primary</span><span class="lg">■ secondary</span></div>
@@ -608,6 +654,7 @@ function buildFilters(){
 function buildLangSelector(){
   const langs = Object.keys(EX[0]?.instructions || {en:1});
   $('#lang-sel').innerHTML = langs.map(l=>`<option value="${l}" ${l===lang?'selected':''}>${LANG_NAMES[l]||l.toUpperCase()}</option>`).join('');
+  $('#lang-sel').style.display = langs.length>1 ? '' : 'none';
   $('#lang-sel').onchange = e=>{ lang = e.target.value; localStorage.setItem('mv-lang',lang); if(currentDetail) openDetail(currentDetail); };
 }
 
@@ -639,12 +686,8 @@ function updateEmptyState(container,count){
 }
 function openDetail(x){
   currentDetail = x;
-  $('#detail-id').textContent = 'EX '+x.id+' / '+(x.media_id||'');
-  const img = $('#detail-img'), media = $('#detail-media');
-  img.style.display=''; media.classList.remove('broken'); media.classList.add('skeleton');
-  img.onload = ()=>{ media.classList.remove('skeleton'); };
-  img.src = x.gif_url; img.alt = x.name;
-  img.onerror = ()=>{ img.onerror=()=>{ img.style.display='none'; media.classList.remove('skeleton'); media.classList.add('broken'); }; img.src = x.image; };
+  $('#detail-id').textContent = 'EX '+x.id;
+  $('#detail-media').className = 'placeholder';
   $('#detail-name').textContent = x.name;
   const prim = primaryRegion(x);
   const chips = [
@@ -656,7 +699,7 @@ function openDetail(x){
   ];
   $('#detail-chips').innerHTML = chips.join('');
   $('#detail-steps').innerHTML = stepsFor(x).map(s=>`<li>${s}</li>`).join('') || `<li>${(x.instructions&&(x.instructions[lang]||x.instructions.en))||''}</li>`;
-  $('#detail-attr').textContent = x.attribution || '';
+  $('#detail-attr').textContent = 'Exercise data: exercises-dataset (MIT License)';
   const inSes = session.includes(x.id);
   const add = $('#detail-add');
   add.textContent = inSes ? '✓ IN SESSION — REMOVE' : '＋ ADD TO SESSION';
@@ -674,6 +717,7 @@ $('#detail-add').onclick = ()=>{
   renderSession(); openDetail(currentDetail);
   if(session.length && heatSource!=='ses') setHeatSource('ses');
   $('#session').classList.add('open'); $('#session-toggle').classList.add('active'); $('#session-toggle').setAttribute('aria-pressed','true');
+  syncSessionOpen();
 };
 
 /* =========================================================
@@ -686,7 +730,6 @@ function renderSession(){
   const wrap = $('#session-items');
   wrap.innerHTML = list.length ? list.map(x=>`
     <div class="s-item" data-id="${x.id}">
-      <img src="${x.image}" alt="" loading="lazy">
       <span class="sn">${x.name}</span>
       <button data-rm="${x.id}" aria-label="Remove">✕</button>
     </div>`).join('')
@@ -707,7 +750,7 @@ $('#session-export').onclick = ()=>{
     created_at: new Date().toISOString(),
     exercise_count: list.length,
     muscle_activation: computeHeat(list),
-    exercises: list.map(x=>({id:x.id,name:x.name,category:x.category,equipment:x.equipment,muscle_group:x.muscle_group,secondary_muscles:x.secondary_muscles,gif_url:x.gif_url,image:x.image}))
+    exercises: list.map(x=>({id:x.id,name:x.name,category:x.category,equipment:x.equipment,muscle_group:x.muscle_group,secondary_muscles:x.secondary_muscles}))
   };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
@@ -718,7 +761,9 @@ $('#session-toggle').onclick = ()=>{
   const open = $('#session').classList.toggle('open');
   $('#session-toggle').classList.toggle('active',open);
   $('#session-toggle').setAttribute('aria-pressed',String(open));
+  document.body.classList.toggle('session-open', open && innerWidth<=760);
 };
+function syncSessionOpen(){ document.body.classList.toggle('session-open', $('#session').classList.contains('open') && innerWidth<=760); }
 function setHeatSource(src){
   heatSource = src;
   $('#hs-lib').classList.toggle('on',src==='lib');
@@ -741,6 +786,8 @@ function wireUI(){
   if(scrim) scrim.onclick = ()=>{ rail.classList.add('hidden'); syncRail(); };
   if(innerWidth<760) rail.classList.add('hidden');
   syncRail();
+  syncSessionOpen();
+  addEventListener('resize', syncSessionOpen);
   document.addEventListener('keydown',(e)=>{
     if(e.key!=='Escape')return;
     const d=$('#detail'); if(d.classList.contains('open')){ d.classList.remove('open'); releaseTrap(); return; }
@@ -1005,42 +1052,23 @@ function initScene(THREE, ADDONS){
   onFiltersChanged = ()=>{ retarget(); sceneHooks.applyHeat(); };
 
   /* =========================================================
-     Focus bar (cards with lazy GIFs)
+     Focus bar (cards)
      ========================================================= */
-  const gifObserver = new IntersectionObserver((ents)=>{
-    for(const e of ents){
-      if(e.isIntersecting){
-        const img = e.target.querySelector('img');
-        if(img && img.dataset.gif && img.src !== img.dataset.gif){
-          const pre = new Image();
-          pre.onload = ()=>{ img.src = img.dataset.gif; };
-          pre.onerror = ()=>{};
-          pre.src = img.dataset.gif;
-        }
-      }
-    }
-  },{root:$('#focus-scroll'),rootMargin:'200px'});
-
   function openFocusBar(indices){
     $('#focus-muscle').textContent = REGION_LABEL[focusRegion] || focusRegion;
     $('#focus-count').textContent = indices.length+' exercises · '+(filters.category.size||filters.equipment.size?'filtered':'all equipment');
     const wrap = $('#focus-scroll');
     wrap.innerHTML = '';
-    gifObserver.disconnect();
     for(const i of indices){
       const x = EX[i];
       const card = document.createElement('div');
       card.className = 'fcard'; card.dataset.i = i;
       card.setAttribute('role','listitem'); card.tabIndex = -1;
-      card.innerHTML = `<div class="thumb skeleton"><img src="${x.image}" data-gif="${x.gif_url}" alt="${x.name}" loading="lazy"></div>
+      card.innerHTML = `<div class="thumb placeholder"></div>
         <div class="fc-name">${x.name}</div><div class="fc-eq">${x.equipment}</div>`;
       card.onclick = ()=>openDetail(x);
       card.onkeydown = (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openDetail(x); } };
-      const _cimg=card.querySelector('img');
-      _cimg.addEventListener('load',()=>{ const th=card.querySelector('.thumb'); if(th) th.classList.remove('skeleton'); },{once:true});
-      _cimg.addEventListener('error',()=>{ const th=card.querySelector('.thumb'); if(th){ th.classList.remove('skeleton'); th.classList.add('broken'); } _cimg.style.display='none'; },{once:true});
       wrap.appendChild(card);
-      gifObserver.observe(card);
     }
     const _first=wrap.querySelector('.fcard'); if(_first) _first.tabIndex=0;
     updateEmptyState(wrap, indices.length);
@@ -1231,7 +1259,7 @@ function initFallback(){
     $('#cr-vis').textContent = list.length;
     grid.innerHTML = list.map(x=>`
       <div class="fcard" data-id="${x.id}" tabindex="0" role="button" aria-label="${x.name}" style="flex:none">
-        <div class="thumb" style="width:100%;height:150px"><img src="${x.image}" alt="${x.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover"></div>
+        <div class="thumb placeholder" style="width:100%;height:150px"></div>
         <div class="fc-name">${x.name}</div><div class="fc-eq">${x.muscle_group} · ${x.equipment}</div>
       </div>`).join('');
     updateEmptyState(grid, list.length);
