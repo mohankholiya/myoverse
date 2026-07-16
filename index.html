@@ -42,7 +42,7 @@
   --focus-ring:0 0 0 2px var(--void),0 0 0 4px var(--amber);
 }
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;height:100dvh;overflow:hidden}
 body{
   background:radial-gradient(120% 120% at 50% 0%,#0A1120 0%,var(--void) 60%) fixed;
   color:var(--text);
@@ -325,8 +325,8 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
 
 @media (max-width:1024px){ #detail{width:min(360px,92vw)} #session{width:min(680px,calc(100vw - 32px))} }
 @media (max-width:760px){
-  /* topbar: compact, never wraps off-screen */
-  #topbar{height:52px;gap:10px;padding:0 12px}
+  /* topbar: compact, never wraps off-screen; clear the notch */
+  #topbar{height:calc(52px + env(safe-area-inset-top));gap:10px;padding:0 12px;padding-top:env(safe-area-inset-top)}
   #brand{font-size:var(--fs-xs)}
   #lang-sel{padding:6px 6px;font-size:var(--fs-xs);max-width:96px}
   .tb-btn{padding:8px 10px;font-size:var(--fs-xs);letter-spacing:.08em}
@@ -334,12 +334,12 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
 
   /* filter rail becomes a true bottom-sheet drawer */
   #rail{width:min(280px,86vw);top:0;bottom:0;left:0;border-radius:0 var(--r-lg) var(--r-lg) 0;border-left:none}
-  #rail-toggle{display:flex;top:60px;left:12px;width:42px;height:42px;font-size:var(--fs-xl);z-index:var(--z-detail)}
+  #rail-toggle{display:flex;top:calc(60px + env(safe-area-inset-top));left:12px;width:42px;height:42px;font-size:var(--fs-xl);z-index:var(--z-detail)}
   #rail.hidden ~ #rail-toggle{color:var(--amber)}
   #rail .rail-scroll{padding:64px 16px 24px}
 
   /* heat-source toggle: tucked under the topbar, clear of the rail */
-  #heat-src{bottom:auto;top:60px;left:auto;right:12px}
+  #heat-src{bottom:auto;top:calc(60px + env(safe-area-inset-top));left:auto;right:12px}
   #heat-src button{padding:9px 12px}
   #heat-label{display:none}
 
@@ -778,6 +778,7 @@ $('#hs-lib').onclick = ()=>setHeatSource('lib');
 $('#hs-ses').onclick = ()=>setHeatSource('ses');
 
 function wireUI(){
+  if(matchMedia('(pointer:coarse)').matches){ $('#cue').innerHTML='TAP A MUSCLE ON THE BODY<br>·<br>DRAG TO ORBIT — PINCH TO ZOOM'; }
   const rail=$('#rail'), rt=$('#rail-toggle'), scrim=$('#scrim');
   const syncRail=()=>{
     const open=!rail.classList.contains('hidden');
@@ -869,7 +870,7 @@ function initDetailStage(THREE){
   if(!host) return;
   host.className = '';
   host.innerHTML = '';
-  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  const renderer = new THREE.WebGLRenderer({antialias:innerWidth>=760, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   const canvas = renderer.domElement;
   canvas.style.cssText = 'display:block;width:100%;height:100%';
@@ -899,9 +900,10 @@ function initDetailStage(THREE){
     return n ? new THREE.Vector3(x/n,y/n,z/n) : null;
   }
   function resize(){
-    const s = Math.max(64, host.clientWidth || 300);
-    renderer.setSize(s, s, false);
-    camera.aspect = 1; camera.updateProjectionMatrix();
+    const w = Math.max(64, host.clientWidth || 300);
+    const h = Math.max(64, host.clientHeight || w);
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h; camera.updateProjectionMatrix();
   }
   function show(x){
     const prim = primaryRegion(x);
@@ -944,9 +946,10 @@ function initScene(THREE, ADDONS){
   const {OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass} = ADDONS;
 
   /* ----- renderer / camera ----- */
+  const MOBILE = innerWidth < 760;
   const stage = $('#stage');
-  const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  const renderer = new THREE.WebGLRenderer({antialias:!MOBILE, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
   renderer.setSize(innerWidth,innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -956,14 +959,14 @@ function initScene(THREE, ADDONS){
   scene.background = new THREE.Color(0x060A12);
   scene.fog = new THREE.FogExp2(0x060A12, 0.012);
 
-  const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, .1, 400);
-  const HOME = new THREE.Vector3(0, 5.2, 26);
+  const camera = new THREE.PerspectiveCamera(MOBILE ? 55 : 48, innerWidth/innerHeight, .1, 400);
+  const HOME = new THREE.Vector3(0, MOBILE ? 5.0 : 5.2, MOBILE ? 21 : 26);
   camera.position.copy(HOME);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0,3.6,0);
+  controls.target.set(0, MOBILE ? 3.7 : 3.6, 0);
   controls.enableDamping = true; controls.dampingFactor = .06;
-  controls.minDistance = 6; controls.maxDistance = 70;
+  controls.minDistance = 6; controls.maxDistance = MOBILE ? 48 : 70;
   controls.enablePan = false;
 
   /* ----- lights ----- */
@@ -1292,12 +1295,15 @@ function initScene(THREE, ADDONS){
      ========================================================= */
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), .55, .9, .82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), MOBILE ? .4 : .55, MOBILE ? .7 : .9, .82);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   addEventListener('resize', ()=>{
+    const m = innerWidth < 760;
+    camera.fov = m ? 55 : 48;
     camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, m ? 1.5 : 2));
     renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight);
   });
 
