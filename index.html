@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MYOVERSE — the exercise universe</title>
+<meta name="description" content="Explore 1,324 exercises as a living 3D universe. A thermal body computed from real data, exercise constellations by muscle group, and a session forge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* palette (unchanged) */
+  --void:#060A12; --panel:rgba(12,18,30,.86); --panel-solid:#0C121E;
+  --line:#1E2A3E; --line-hi:#31445F; --text:#E9EEF6; --mute:#8A97AC; --dim:#5A6880;
+  --amber:#FFA43C; --amber-soft:rgba(255,164,60,.14); --ember:#E86A2B;
+  --cold:#22334F; --hot:#FFEDCB;
+  --display:'Michroma',sans-serif; --body:'Instrument Sans',sans-serif; --mono:'IBM Plex Mono',monospace;
+  /* space (4px base) */
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px; --s-10:40px; --s-12:48px;
+  /* type scale */
+  --fs-2xs:9.5px; --fs-xs:10.5px; --fs-sm:11px; --fs-md:12.5px; --fs-base:13px;
+  --fs-lg:14px; --fs-xl:19px; --fs-2xl:clamp(20px,3vw,26px); --fs-display:clamp(22px,4vw,34px);
+  /* radius */
+  --r-xs:3px; --r-sm:4px; --r-md:6px; --r-lg:8px; --r-pill:999px;
+  /* letter-spacing */
+  --ls-mono:.12em; --ls-caps:.28em; --ls-brand:.34em; --ls-wide:.2em;
+  /* shadow */
+  --sh-1:0 2px 8px rgba(0,0,0,.35); --sh-2:0 8px 30px rgba(0,0,0,.5); --sh-3:0 18px 60px rgba(0,0,0,.6);
+  --sh-inset:inset 0 1px 0 rgba(255,255,255,.05);
+  --sh-glow-amber:0 0 0 1px rgba(255,164,60,.35),0 4px 20px rgba(255,164,60,.12);
+  /* z-index */
+  --z-canvas:0; --z-hud:10; --z-rail-toggle:11; --z-detail:20; --z-tip:30; --z-fallback:50; --z-loader:100;
+  /* motion */
+  --dur-fast:.15s; --dur-base:.25s; --dur-slow:.4s; --dur-slower:.6s;
+  --ease-out:cubic-bezier(.22,1,.36,1); --ease-standard:cubic-bezier(.4,0,.2,1); --ease-in-out:cubic-bezier(.4,0,.6,1);
+  /* semantic */
+  --surface:var(--panel); --surface-solid:var(--panel-solid); --border:var(--line); --border-strong:var(--line-hi);
+  --accent:var(--amber); --accent-weak:var(--amber-soft); --on-accent:#0B0E14;
+  --text-1:var(--text); --text-2:var(--mute); --text-3:var(--dim);
+  /* focus ring */
+  --focus-ring:0 0 0 2px var(--void),0 0 0 4px var(--amber);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  background:radial-gradient(120% 120% at 50% 0%,#0A1120 0%,var(--void) 60%) fixed;
+  color:var(--text);
+  font-family:var(--body);
+  font-size:var(--fs-lg);
+  -webkit-font-smoothing:antialiased;
+}
+.mono-num,#count-readout,#focus-count,#session-count,.chip .n,#detail-id{font-variant-numeric:tabular-nums}
+body{text-rendering:optimizeLegibility}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--line-hi);border-radius:var(--r-sm)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- canvas ---------- */
+#stage{position:fixed;inset:0;z-index:0}
+#stage canvas{display:block}
+
+/* ---------- loading ---------- */
+#loader{
+  position:fixed;inset:0;z-index:100;background:var(--void);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+  transition:opacity var(--dur-slower) ease;
+}
+#loader.done{opacity:0;pointer-events:none}
+#loader .word{font-family:var(--display);font-size:var(--fs-display);letter-spacing:.42em;padding-left:.42em}
+#loader .word span{color:var(--amber)}
+#loader .bar{width:min(320px,70vw);height:1px;background:var(--line);position:relative;overflow:hidden}
+#loader .bar i{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,var(--ember),var(--amber));transition:width var(--dur-base) ease}
+#loader .stat{font-family:var(--mono);font-size:var(--fs-sm);color:var(--mute);letter-spacing:.14em}
+
+/* ---------- HUD chrome ---------- */
+.hud{position:fixed;z-index:10;pointer-events:none}
+.hud > *{pointer-events:auto}
+.glass{background:var(--surface);border:1px solid var(--border);backdrop-filter:blur(12px);box-shadow:var(--sh-2),var(--sh-inset)}
+.hud > *{opacity:0;transform:translateY(6px);transition:opacity var(--dur-slow) var(--ease-out),transform var(--dur-slow) var(--ease-out)}
+body.ready .hud > *{opacity:1;transform:none}
+body.ready #topbar{transition-delay:.05s} body.ready #rail{transition-delay:.12s} body.ready #cue{transition-delay:.22s}
+:focus{outline:none}
+button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible,.fcard:focus-visible,.chip:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--r-xs)}
+.fcard:focus-visible{border-color:var(--accent)}
+
+#topbar{
+  top:0;left:0;right:0;height:56px;
+  display:flex;align-items:center;gap:18px;padding:0 20px;
+  background:linear-gradient(180deg,rgba(6,10,18,.92),rgba(6,10,18,0));
+}
+#brand{font-family:var(--display);font-size:var(--fs-sm);letter-spacing:var(--ls-brand);user-select:none;white-space:nowrap}
+#brand span{color:var(--amber)}
+#count-readout{font-family:var(--mono);font-size:var(--fs-sm);color:var(--mute);letter-spacing:var(--ls-mono);white-space:nowrap}
+#count-readout b{color:var(--text);font-weight:500}
+#topbar .spacer{flex:1}
+.tb-btn{
+  font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:var(--ls-mono);color:var(--mute);
+  border:1px solid var(--line);padding:7px 13px;border-radius:var(--r-xs);
+  transition:color var(--dur-base),border-color var(--dur-base),background var(--dur-base);white-space:nowrap;
+}
+.tb-btn:hover{color:var(--text);border-color:var(--line-hi)}
+.tb-btn.active{color:var(--amber);border-color:var(--amber);background:var(--amber-soft)}
+#lang-sel{
+  font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:var(--ls-mono);
+  background:var(--panel-solid);color:var(--text);border:1px solid var(--line);
+  padding:7px 9px;border-radius:var(--r-xs);outline:none;cursor:pointer;
+}
+
+/* ---------- filter rail ---------- */
+#rail{
+  top:72px;left:16px;bottom:120px;width:228px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-2),var(--sh-inset);
+  backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  transition:transform var(--dur-slow) ease,opacity var(--dur-slow) ease;
+}
+#rail.hidden{transform:translateX(-260px);opacity:0}
+#rail .rail-scroll{overflow-y:auto;padding:14px 14px 18px;flex:1}
+.rail-sec{margin-bottom:20px}
+.rail-h{
+  font-family:var(--display);font-size:var(--fs-2xs);letter-spacing:var(--ls-caps);color:var(--mute);
+  text-transform:uppercase;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;
+}
+.rail-h button{font-family:var(--mono);font-size:var(--fs-xs);color:var(--dim);letter-spacing:.05em}
+.rail-h button:hover{color:var(--amber)}
+.chip{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  width:100%;text-align:left;
+  font-size:var(--fs-md);color:var(--mute);
+  padding:5px 8px;border-radius:var(--r-xs);border:1px solid transparent;
+  transition:all var(--dur-fast);
+}
+.chip:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.chip.on{color:var(--amber);border-color:rgba(255,164,60,.35);background:var(--amber-soft)}
+.chip .n{font-family:var(--mono);font-size:var(--fs-xs);color:var(--dim);letter-spacing:var(--ls-mono);font-variant-numeric:tabular-nums}
+.chip.on .n{color:var(--amber)}
+#eq-more{width:100%;text-align:center;font-family:var(--mono);font-size:var(--fs-xs);color:var(--dim);padding:6px;letter-spacing:.1em}
+#eq-more:hover{color:var(--amber)}
+#rail-toggle{
+  position:fixed;top:72px;left:16px;z-index:11;
+  width:34px;height:34px;border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--panel);backdrop-filter:blur(12px);
+  color:var(--mute);font-size:var(--fs-lg);display:none;align-items:center;justify-content:center;
+}
+
+/* ---------- body-source toggle ---------- */
+#heat-src{
+  bottom:132px;left:16px;display:flex;gap:0;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;
+  background:var(--panel);backdrop-filter:blur(10px);
+}
+#heat-src button{
+  font-family:var(--mono);font-size:var(--fs-xs);letter-spacing:.14em;color:var(--mute);padding:8px 14px;
+}
+#heat-src button.on{color:#0B0E14;background:linear-gradient(180deg,var(--amber),var(--ember));font-weight:500}
+#heat-label{
+  position:fixed;bottom:172px;left:18px;z-index:10;
+  font-family:var(--display);font-size:var(--fs-2xs);letter-spacing:var(--ls-caps);color:var(--dim);text-transform:uppercase;
+}
+
+/* ---------- tooltip ---------- */
+#tip{
+  position:fixed;z-index:30;pointer-events:none;display:none;
+  background:var(--surface-solid);border:1px solid var(--border-strong);border-radius:var(--r-sm);
+  padding:9px 12px;max-width:240px;
+  box-shadow:var(--sh-2),var(--sh-inset);
+}
+#tip .t-name{font-size:var(--fs-md);font-weight:600;margin-bottom:3px;text-transform:capitalize}
+#tip .t-meta{font-family:var(--mono);font-size:var(--fs-xs);color:var(--mute);letter-spacing:var(--ls-mono)}
+
+/* ---------- focus rail (bottom cards) ---------- */
+#focusbar{
+  left:0;right:0;bottom:0;
+  background:linear-gradient(0deg,rgba(6,10,18,.96) 60%,rgba(6,10,18,0));
+  padding:14px 20px 16px;
+  transform:translateY(110%);transition:transform var(--dur-slow) var(--ease-out);
+}
+#focusbar.open{transform:translateY(0)}
+#focus-head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
+#focus-title{font-family:var(--display);font-size:var(--fs-md);letter-spacing:var(--ls-caps);text-transform:uppercase}
+#focus-title span{color:var(--amber)}
+#focus-count{font-family:var(--mono);font-size:var(--fs-xs);color:var(--mute)}
+#focus-close{margin-left:auto;font-family:var(--mono);font-size:var(--fs-xs);color:var(--mute);letter-spacing:.1em;border:1px solid var(--line);padding:5px 10px;border-radius:var(--r-xs)}
+#focus-close:hover{color:var(--text);border-color:var(--line-hi)}
+#focus-scroll{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.fcard{
+  flex:0 0 150px;scroll-snap-align:start;cursor:pointer;
+  background:var(--panel-solid);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;
+  transition:border-color var(--dur-base),transform var(--dur-base);
+}
+.fcard:hover{border-color:var(--amber);transform:translateY(-3px)}
+.fcard .thumb{width:150px;height:110px;background:#0A0F19;position:relative;overflow:hidden}
+.fcard .thumb img{width:100%;height:100%;object-fit:cover;filter:saturate(.92);transition:transform var(--dur-slow) var(--ease-out)}
+.fcard:hover .thumb img{transform:scale(1.05)}
+.fcard .fc-name{font-size:var(--fs-sm);font-weight:600;padding:7px 9px 2px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcard .fc-eq{font-family:var(--mono);font-size:var(--fs-2xs);color:var(--dim);padding:0 9px 8px;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- detail panel ---------- */
+#detail{
+  top:0;right:0;bottom:0;width:min(400px,92vw);z-index:20;
+  background:var(--surface);border-left:1px solid var(--border);backdrop-filter:blur(16px);box-shadow:var(--sh-2),var(--sh-inset);
+  transform:translateX(105%);transition:transform var(--dur-slow) var(--ease-out);
+  display:flex;flex-direction:column;
+}
+#detail.open{transform:translateX(0)}
+#detail-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+#detail-id{font-family:var(--mono);font-size:var(--fs-xs);color:var(--amber);letter-spacing:var(--ls-mono)}
+#detail-close{margin-left:auto;color:var(--mute);font-size:var(--fs-xl);line-height:1;padding:4px 8px}
+#detail-close:hover{color:var(--text)}
+#detail-scroll{overflow-y:auto;flex:1;padding:18px}
+#detail-media{
+  width:100%;aspect-ratio:1/1;background:#0A0F19;border:1px solid var(--line);border-radius:var(--r-md);
+  overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:14px;position:relative;box-shadow:var(--sh-inset);
+}
+#detail-media img{width:100%;height:100%;object-fit:contain}
+#detail-name{font-size:var(--fs-xl);font-weight:600;text-transform:capitalize;line-height:1.25;margin-bottom:10px}
+.d-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.d-chip{
+  font-family:var(--mono);font-size:var(--fs-2xs);letter-spacing:.08em;color:var(--mute);
+  border:1px solid var(--line);border-radius:var(--r-xs);padding:4px 8px;
+}
+.d-chip.hot{color:var(--amber);border-color:rgba(255,164,60,.4)}
+.d-div{flex-basis:100%;height:1px;background:var(--border);margin:var(--s-1) 0}
+.d-legend{display:flex;gap:var(--s-4);margin-bottom:var(--s-4);font-family:var(--mono);font-size:var(--fs-2xs);color:var(--text-3);letter-spacing:var(--ls-mono)}
+.d-legend .lg.hot{color:var(--accent)}
+.d-sec-h{font-family:var(--display);font-size:var(--fs-2xs);letter-spacing:var(--ls-caps);color:var(--mute);text-transform:uppercase;margin:18px 0 10px}
+#detail-steps{list-style:none;counter-reset:st}
+#detail-steps li{
+  counter-increment:st;position:relative;padding:0 0 14px 34px;
+  font-size:var(--fs-base);line-height:1.55;color:#C6CFDC;
+}
+#detail-steps li::before{
+  content:counter(st,decimal-leading-zero);
+  position:absolute;left:0;top:1px;
+  font-family:var(--mono);font-size:var(--fs-xs);color:var(--amber);letter-spacing:.05em;
+}
+#detail-steps li::after{
+  content:"";position:absolute;left:9px;top:20px;bottom:4px;width:1px;background:var(--line);
+}
+#detail-steps li:last-child::after{display:none}
+#detail-attr{font-family:var(--mono);font-size:var(--fs-2xs);color:var(--dim);margin-top:16px;line-height:1.6}
+#detail-attr a{color:var(--dim)}
+#detail-add{
+  margin:16px 0 4px;width:100%;
+  font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:.16em;
+  color:#0B0E14;background:linear-gradient(180deg,var(--amber),var(--ember));
+  padding:12px;border-radius:var(--r-sm);font-weight:500;
+  transition:filter var(--dur-base);
+}
+#detail-add:hover{filter:brightness(1.12)}
+#detail-add.in{background:var(--panel-solid);color:var(--amber);border:1px solid rgba(255,164,60,.4)}
+
+/* ---------- session bar ---------- */
+#session{
+  left:50%;bottom:16px;transform:translate(-50%,140%);
+  width:min(760px,calc(100vw - 32px));
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);backdrop-filter:blur(14px);box-shadow:var(--sh-2),var(--sh-inset);
+  padding:12px 14px;transition:transform var(--dur-slow) var(--ease-out);
+}
+#session.open{transform:translate(-50%,0)}
+#session-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+#session-name{
+  font-family:var(--body);font-size:var(--fs-base);font-weight:600;color:var(--text);
+  background:transparent;border:none;border-bottom:1px solid var(--line);outline:none;
+  padding:3px 2px;width:180px;
+}
+#session-name:focus{border-color:var(--amber)}
+#session-count{font-family:var(--mono);font-size:var(--fs-xs);letter-spacing:var(--ls-mono);color:var(--mute)}
+#session-export,#session-clear{
+  font-family:var(--mono);font-size:var(--fs-xs);letter-spacing:var(--ls-mono);color:var(--mute);
+  border:1px solid var(--line);padding:5px 10px;border-radius:var(--r-xs);
+}
+#session-export{margin-left:auto}
+#session-export:hover{color:var(--amber);border-color:var(--amber)}
+#session-clear:hover{color:var(--text);border-color:var(--line-hi)}
+#session-items{display:flex;gap:7px;overflow-x:auto;min-height:34px;align-items:center}
+#session-empty{font-size:var(--fs-sm);color:var(--dim);font-style:italic;padding-left:2px}
+.s-item{
+  display:flex;align-items:center;gap:7px;flex:0 0 auto;
+  background:var(--panel-solid);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 7px 4px 4px;
+}
+.s-item img{width:26px;height:26px;border-radius:var(--r-xs);object-fit:cover}
+.s-item .sn{font-size:var(--fs-sm);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.s-item button{color:var(--dim);font-size:var(--fs-base);line-height:1;padding:0 2px}
+.s-item button:hover{color:var(--amber)}
+
+/* ---------- onboarding cue ---------- */
+#cue{
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:var(--ls-wide);color:var(--mute);
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 18px;
+  backdrop-filter:blur(8px);
+  animation:cuepulse 2.4s ease-in-out infinite;
+  transition:opacity var(--dur-slower);
+  text-align:center;
+}
+#cue.gone{opacity:0;pointer-events:none}
+@keyframes cuepulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* ---------- state design ---------- */
+.skeleton{background:linear-gradient(100deg,#0A0F19 30%,#16202F 50%,#0A0F19 70%);background-size:200% 100%;animation:shimmer 1.3s var(--ease-in-out) infinite}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+#loader.error .bar{display:none}
+.err-card{max-width:340px;text-align:center;border:1px solid var(--border-strong);background:var(--surface-solid);border-radius:var(--r-md);padding:var(--s-6);box-shadow:var(--sh-2);display:none}
+#loader.error .err-card{display:block}
+.err-card h3{font-family:var(--display);font-size:var(--fs-sm);letter-spacing:var(--ls-caps);color:var(--accent);margin-bottom:var(--s-3)}
+.err-card p{font-size:var(--fs-md);color:var(--text-2);line-height:1.5;margin-bottom:var(--s-4)}
+.err-card button{font-family:var(--mono);font-size:var(--fs-sm);letter-spacing:var(--ls-mono);color:var(--on-accent);background:linear-gradient(180deg,var(--amber),var(--ember));padding:var(--s-3) var(--s-5);border-radius:var(--r-sm)}
+.empty-state{font-size:var(--fs-md);color:var(--text-3);font-style:italic;padding:var(--s-4) var(--s-2)}
+.thumb.broken::after,#detail-media.broken::after{content:"◇";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:24px}
+
+/* ---------- rail scrim (mobile drawer backdrop) ---------- */
+#scrim{position:fixed;inset:0;z-index:var(--z-rail-toggle);background:rgba(3,6,12,.55);backdrop-filter:blur(2px);opacity:0;transition:opacity var(--dur-base) var(--ease-out)}
+#scrim.on{opacity:1}
+
+/* ---------- 2D fallback ---------- */
+#fallback{display:none;position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--void);padding:calc(56px + var(--s-6)) var(--s-6) var(--s-10)}
+#fallback.on{display:block}
+#fb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--s-3);max-width:1200px;margin:0 auto}
+#fb-note{max-width:1200px;margin:0 auto 20px;font-family:var(--mono);font-size:var(--fs-sm);color:var(--mute)}
+
+@media (max-width:1024px){ #detail{width:min(360px,92vw)} #session{width:min(680px,calc(100vw - 32px))} }
+@media (max-width:760px){
+  #rail{width:206px}
+  #rail-toggle{display:flex}
+  #rail.hidden ~ #rail-toggle{color:var(--amber)}
+  #count-readout{display:none}
+  #heat-src{bottom:auto;top:120px;left:auto;right:16px}
+  #heat-label{display:none}
+  #rail{z-index:var(--z-detail)}
+  #rail:not(.hidden) ~ #scrim{display:block}
+}
+@media (max-width:480px){
+  #detail{width:100vw;border-left:none;padding-right:env(safe-area-inset-right)}
+  #detail-scroll{padding-bottom:calc(var(--s-5) + env(safe-area-inset-bottom))}
+  #session{bottom:calc(var(--s-4) + env(safe-area-inset-bottom))}
+  #brand{font-size:var(--fs-xs)}
+  .tb-btn{padding:var(--s-2) var(--s-3)}
+}
+@media (pointer:coarse){ .chip{padding:var(--s-3) var(--s-2)} .tb-btn,#heat-src button,#focus-close,#session-export,#session-clear{min-height:40px} }
+@media (prefers-reduced-motion:reduce){
+  #cue{animation:none}
+}
+@media (prefers-reduced-motion:reduce){
+  :root{--dur-fast:0s;--dur-base:0s;--dur-slow:0s;--dur-slower:0s}
+}
+</style>
+</head>
+<body>
+
+<div id="stage"></div>
+
+<div id="loader">
+  <div class="word">MYO<span>VERSE</span></div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <div class="stat" id="loadstat" aria-live="polite">CONNECTING TO DATASET</div>
+  <div class="err-card">
+    <h3>Dataset not found</h3>
+    <p id="err-msg">Couldn't load <code>data/exercises.json</code>. Deploy the app next to the dataset folders.</p>
+    <button id="err-retry" type="button">Retry</button>
+  </div>
+</div>
+
+<header class="hud" id="topbar">
+  <div id="brand">MYO<span>VERSE</span></div>
+  <div id="count-readout" aria-live="polite"><b id="cr-vis">0</b> / <b id="cr-tot">0</b> EXERCISES IN VIEW</div>
+  <div class="spacer"></div>
+  <select id="lang-sel" aria-label="Instruction language"></select>
+  <button class="tb-btn" id="session-toggle" aria-pressed="false">FORGE SESSION</button>
+  <button class="tb-btn" id="reset-view">RESET VIEW</button>
+</header>
+
+<aside class="hud" id="rail" role="region" aria-label="Filters">
+  <div class="rail-scroll">
+    <div class="rail-sec">
+      <div class="rail-h">Category <button id="cat-clear">clear</button></div>
+      <div id="cat-list"></div>
+    </div>
+    <div class="rail-sec">
+      <div class="rail-h">Equipment <button id="eq-clear">clear</button></div>
+      <div id="eq-list"></div>
+      <button id="eq-more">show all ▾</button>
+    </div>
+  </div>
+</aside>
+<button id="rail-toggle" class="hud" aria-label="Toggle filters" aria-expanded="true">≡</button>
+<div id="scrim" hidden></div>
+
+<div class="hud" id="heat-label">Body heat source</div>
+<div class="hud" id="heat-src">
+  <button id="hs-lib" class="on" aria-pressed="true">LIBRARY</button>
+  <button id="hs-ses" aria-pressed="false">SESSION</button>
+</div>
+
+<div id="tip"><div class="t-name"></div><div class="t-meta"></div></div>
+
+<div class="hud" id="cue">CLICK A MUSCLE ON THE BODY<br>·<br>DRAG TO ORBIT — SCROLL TO ZOOM</div>
+
+<section class="hud" id="focusbar" aria-live="polite">
+  <div id="focus-head">
+    <div id="focus-title">FOCUS / <span id="focus-muscle">—</span></div>
+    <div id="focus-count"></div>
+    <button id="focus-close">RELEASE ✕</button>
+  </div>
+  <div id="focus-scroll" role="list"></div>
+</section>
+
+<aside class="hud" id="detail" role="dialog" aria-modal="true" aria-label="Exercise detail">
+  <div id="detail-head">
+    <span id="detail-id"></span>
+    <button id="detail-close" aria-label="Close">✕</button>
+  </div>
+  <div id="detail-scroll">
+    <div id="detail-media"><img id="detail-img" alt=""></div>
+    <div id="detail-name"></div>
+    <div class="d-chips" id="detail-chips"></div>
+    <div class="d-legend"><span class="lg hot">■ primary</span><span class="lg">■ secondary</span></div>
+    <button id="detail-add">＋ ADD TO SESSION</button>
+    <div class="d-sec-h">Execution</div>
+    <ol id="detail-steps"></ol>
+    <div id="detail-attr"></div>
+  </div>
+</aside>
+
+<section class="hud" id="session">
+  <div id="session-head">
+    <input id="session-name" value="Untitled session" spellcheck="false">
+    <span id="session-count">0 exercises</span>
+    <button id="session-export">EXPORT JSON</button>
+    <button id="session-clear">CLEAR</button>
+  </div>
+  <div id="session-items"><span id="session-empty">Add exercises from the detail panel — the body will show your session's heat.</span></div>
+</section>
+
+<div id="fallback">
+  <div id="fb-note">3D rendering is unavailable on this device — showing the flat library instead.</div>
+  <div id="fb-grid"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+/* =========================================================
+   MYOVERSE — data-driven 3D exercise universe
+   ========================================================= */
+
+const $ = (s)=>document.querySelector(s);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LANG_NAMES = {en:'English',es:'Español',hi:'हिन्दी',it:'Italiano',ko:'한국어',pl:'Polski',ru:'Русский',tr:'Türkçe',zh:'中文'};
+
+/* ---------- canonical muscle regions ---------- */
+const REGIONS = ['neck','traps','delts','chest','back','lowerback','biceps','triceps','forearms','abs','obliques','hips','glutes','quads','hams','calves'];
+const REGION_LABEL = {neck:'Neck',traps:'Trapezius',delts:'Deltoids',chest:'Chest',back:'Upper back & lats',lowerback:'Lower back',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms & grip',abs:'Abdominals',obliques:'Obliques',hips:'Hip flexors',glutes:'Glutes',quads:'Quadriceps',hams:'Hamstrings',calves:'Calves & ankles'};
+const CANON = {
+  'neck':'neck','sternocleidomastoid':'neck',
+  'traps':'traps','trapezius':'traps',
+  'shoulders':'delts','deltoids':'delts','rear deltoids':'delts','rotator cuff':'delts',
+  'chest':'chest','upper chest':'chest',
+  'lats':'back','latissimus dorsi':'back','upper back':'back','rhomboids':'back','back':'back',
+  'lower back':'lowerback',
+  'biceps':'biceps','brachialis':'biceps',
+  'triceps':'triceps',
+  'forearms':'forearms','wrist flexors':'forearms','wrist extensors':'forearms','wrists':'forearms','hands':'forearms','grip muscles':'forearms',
+  'abdominals':'abs','core':'abs','lower abs':'abs',
+  'obliques':'obliques',
+  'hip flexors':'hips','groin':'hips','inner thighs':'hips',
+  'glutes':'glutes',
+  'quadriceps':'quads',
+  'hamstrings':'hams',
+  'calves':'calves','soleus':'calves','ankles':'calves','ankle stabilizers':'calves','shins':'calves','feet':'calves'
+};
+const canon = (m)=>CANON[(m||'').toLowerCase().trim()] || null;
+
+/* ---------- state ---------- */
+let EX = [];                        // dataset
+let filters = {category:new Set(), equipment:new Set()};
+let lang = localStorage.getItem('mv-lang') || 'en';
+let focusRegion = null;             // canonical region in focus, or null
+let session = [];                   // array of exercise ids
+let heatSource = 'lib';             // 'lib' | 'ses'
+let currentDetail = null;
+
+/* ---------- loading ---------- */
+const loadbar = $('#loadbar'), loadstat = $('#loadstat');
+function setLoad(p, msg){ loadbar.style.width = (p*100)+'%'; if(msg) loadstat.textContent = msg; }
+
+async function loadData(){
+  setLoad(.08,'CONNECTING TO DATASET');
+  const res = await fetch('data/exercises.json');
+  if(!res.ok) throw new Error('dataset fetch failed: '+res.status);
+  const total = +res.headers.get('Content-Length') || 0;
+  if(res.body && total){
+    const reader = res.body.getReader(); const chunks=[]; let got=0;
+    while(true){ const {done,value} = await reader.read(); if(done) break;
+      chunks.push(value); got += value.length; setLoad(.08 + .72*(got/total), `STREAMING DATA — ${(got/1048576).toFixed(1)} MB`); }
+    const blob = new Blob(chunks); EX = JSON.parse(await blob.text());
+  } else { EX = await res.json(); }
+  setLoad(.85,'INDEXING '+EX.length+' EXERCISES');
+}
+
+/* =========================================================
+   Boot: try 3D, fall back to flat grid
+   ========================================================= */
+(async ()=>{
+  try{
+    await loadData();
+  }catch(e){
+    $('#loader').classList.add('error');
+    $('#loadstat').textContent='LOAD FAILED';
+    $('#err-retry').onclick=()=>location.reload();
+    return;
+  }
+  buildLangSelector(); buildFilters(); wireUI(); renderSession();
+  requestAnimationFrame(()=>document.body.classList.add('ready'));
+  try{
+    const THREE = await import('three');
+    const {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
+    const {EffectComposer} = await import('three/addons/postprocessing/EffectComposer.js');
+    const {RenderPass} = await import('three/addons/postprocessing/RenderPass.js');
+    const {UnrealBloomPass} = await import('three/addons/postprocessing/UnrealBloomPass.js');
+    const {OutputPass} = await import('three/addons/postprocessing/OutputPass.js');
+    initScene(THREE,{OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass});
+  }catch(e){
+    console.warn('3D unavailable, using fallback:', e);
+    initFallback();
+  }
+})();
+
+/* =========================================================
+   Shared data helpers
+   ========================================================= */
+function matchesFilters(x){
+  if(filters.category.size && !filters.category.has(x.category)) return false;
+  if(filters.equipment.size && !filters.equipment.has(x.equipment)) return false;
+  return true;
+}
+function regionsOf(x){
+  const set = new Set();
+  const p = canon(x.muscle_group); if(p) set.add(p);
+  for(const m of x.secondary_muscles||[]){ const c = canon(m); if(c) set.add(c); }
+  return set;
+}
+function primaryRegion(x){ return canon(x.muscle_group); }
+
+function computeHeat(list){
+  const h = Object.fromEntries(REGIONS.map(r=>[r,0]));
+  for(const x of list){
+    const p = canon(x.muscle_group); if(p) h[p]+=1;
+    for(const m of x.secondary_muscles||[]){ const c=canon(m); if(c) h[c]+=0.4; }
+  }
+  const max = Math.max(1,...Object.values(h));
+  for(const r of REGIONS) h[r] = Math.pow(h[r]/max, .6);   // perceptual curve
+  return h;
+}
+
+function stepsFor(x){
+  const st = x.instruction_steps || {};
+  return st[lang] && st[lang].length ? st[lang] : (st.en || []);
+}
+
+/* =========================================================
+   Filters UI
+   ========================================================= */
+let eqExpanded = false;
+function buildFilters(){
+  const catCount = {}, eqCount = {};
+  for(const x of EX){ catCount[x.category]=(catCount[x.category]||0)+1; eqCount[x.equipment]=(eqCount[x.equipment]||0)+1; }
+  const cats = Object.entries(catCount).sort((a,b)=>b[1]-a[1]);
+  const eqs  = Object.entries(eqCount).sort((a,b)=>b[1]-a[1]);
+
+  $('#cat-list').innerHTML = cats.map(([k,n])=>
+    `<button class="chip" data-cat="${k}"><span>${k}</span><span class="n">${n}</span></button>`).join('');
+  const renderEq = ()=>{
+    const shown = eqExpanded ? eqs : eqs.slice(0,9);
+    $('#eq-list').innerHTML = shown.map(([k,n])=>
+      `<button class="chip ${filters.equipment.has(k)?'on':''}" data-eq="${k}"><span>${k}</span><span class="n">${n}</span></button>`).join('');
+    $('#eq-more').textContent = eqExpanded ? 'show fewer ▴' : `show all ${eqs.length} ▾`;
+  };
+  renderEq();
+  $('#eq-more').onclick = ()=>{ eqExpanded=!eqExpanded; renderEq(); };
+  $('#cat-list').addEventListener('click', e=>{
+    const b = e.target.closest('[data-cat]'); if(!b) return;
+    const k = b.dataset.cat;
+    filters.category.has(k) ? filters.category.delete(k) : filters.category.add(k);
+    b.classList.toggle('on'); onFiltersChanged();
+  });
+  $('#eq-list').addEventListener('click', e=>{
+    const b = e.target.closest('[data-eq]'); if(!b) return;
+    const k = b.dataset.eq;
+    filters.equipment.has(k) ? filters.equipment.delete(k) : filters.equipment.add(k);
+    b.classList.toggle('on'); onFiltersChanged();
+  });
+  $('#cat-clear').onclick = ()=>{ filters.category.clear(); document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on')); onFiltersChanged(); };
+  $('#eq-clear').onclick  = ()=>{ filters.equipment.clear(); document.querySelectorAll('[data-eq]').forEach(b=>b.classList.remove('on')); onFiltersChanged(); };
+  $('#cr-tot').textContent = EX.length;
+}
+
+function buildLangSelector(){
+  const langs = Object.keys(EX[0]?.instructions || {en:1});
+  $('#lang-sel').innerHTML = langs.map(l=>`<option value="${l}" ${l===lang?'selected':''}>${LANG_NAMES[l]||l.toUpperCase()}</option>`).join('');
+  $('#lang-sel').onchange = e=>{ lang = e.target.value; localStorage.setItem('mv-lang',lang); if(currentDetail) openDetail(currentDetail); };
+}
+
+let onFiltersChanged = ()=>{};   // bound by scene / fallback
+
+/* =========================================================
+   Detail panel
+   ========================================================= */
+let _trapEls=[],_trapReturn=null,_trapKeydown=null;
+function trapFocus(container){
+  _trapReturn=document.activeElement;
+  const sel='button,select,a[href],input,[tabindex]:not([tabindex="-1"])';
+  _trapEls=[...container.querySelectorAll(sel)].filter(el=>!el.disabled&&el.offsetParent!==null);
+  (_trapEls[0]||container).focus();
+  _trapKeydown=(e)=>{
+    if(e.key!=='Tab'||!_trapEls.length)return;
+    const first=_trapEls[0],last=_trapEls[_trapEls.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  };
+  document.addEventListener('keydown',_trapKeydown);
+}
+function releaseTrap(){ if(_trapKeydown)document.removeEventListener('keydown',_trapKeydown); _trapKeydown=null; if(_trapReturn&&_trapReturn.focus)_trapReturn.focus(); _trapReturn=null; }
+function updateEmptyState(container,count){
+  if(!container) return;
+  let el=container.querySelector(':scope > .empty-state');
+  if(count===0){ if(!el){ el=document.createElement('div'); el.className='empty-state'; el.textContent='No exercises match — clear filters.'; container.appendChild(el); } }
+  else if(el){ el.remove(); }
+}
+function openDetail(x){
+  currentDetail = x;
+  $('#detail-id').textContent = 'EX '+x.id+' / '+(x.media_id||'');
+  const img = $('#detail-img'), media = $('#detail-media');
+  img.style.display=''; media.classList.remove('broken'); media.classList.add('skeleton');
+  img.onload = ()=>{ media.classList.remove('skeleton'); };
+  img.src = x.gif_url; img.alt = x.name;
+  img.onerror = ()=>{ img.onerror=()=>{ img.style.display='none'; media.classList.remove('skeleton'); media.classList.add('broken'); }; img.src = x.image; };
+  $('#detail-name').textContent = x.name;
+  const prim = primaryRegion(x);
+  const chips = [
+    `<span class="d-chip hot">${x.muscle_group}</span>`,
+    ...(x.secondary_muscles||[]).map(m=>`<span class="d-chip">${m}</span>`),
+    `<span class="d-div" aria-hidden="true"></span>`,
+    `<span class="d-chip">◇ ${x.equipment}</span>`,
+    `<span class="d-chip">▤ ${x.category}</span>`,
+  ];
+  $('#detail-chips').innerHTML = chips.join('');
+  $('#detail-steps').innerHTML = stepsFor(x).map(s=>`<li>${s}</li>`).join('') || `<li>${(x.instructions&&(x.instructions[lang]||x.instructions.en))||''}</li>`;
+  $('#detail-attr').textContent = x.attribution || '';
+  const inSes = session.includes(x.id);
+  const add = $('#detail-add');
+  add.textContent = inSes ? '✓ IN SESSION — REMOVE' : '＋ ADD TO SESSION';
+  add.classList.toggle('in', inSes);
+  const wasOpen = $('#detail').classList.contains('open');
+  $('#detail').classList.add('open');
+  if(!wasOpen) requestAnimationFrame(()=>trapFocus($('#detail')));
+  sceneHooks.pulseRegion && prim && sceneHooks.pulseRegion(prim);
+}
+$('#detail-close').onclick = ()=>{ $('#detail').classList.remove('open'); releaseTrap(); currentDetail=null; };
+$('#detail-add').onclick = ()=>{
+  if(!currentDetail) return;
+  const i = session.indexOf(currentDetail.id);
+  if(i>=0) session.splice(i,1); else session.push(currentDetail.id);
+  renderSession(); openDetail(currentDetail);
+  if(session.length && heatSource!=='ses') setHeatSource('ses');
+  $('#session').classList.add('open'); $('#session-toggle').classList.add('active'); $('#session-toggle').setAttribute('aria-pressed','true');
+};
+
+/* =========================================================
+   Session forge
+   ========================================================= */
+function sessionExercises(){ return session.map(id=>EX.find(x=>x.id===id)).filter(Boolean); }
+function renderSession(){
+  const list = sessionExercises();
+  $('#session-count').textContent = list.length+' exercise'+(list.length===1?'':'s');
+  const wrap = $('#session-items');
+  wrap.innerHTML = list.length ? list.map(x=>`
+    <div class="s-item" data-id="${x.id}">
+      <img src="${x.image}" alt="" loading="lazy">
+      <span class="sn">${x.name}</span>
+      <button data-rm="${x.id}" aria-label="Remove">✕</button>
+    </div>`).join('')
+    : `<span id="session-empty">Add exercises from the detail panel — the body will show your session's heat.</span>`;
+  if(heatSource==='ses') sceneHooks.applyHeat && sceneHooks.applyHeat();
+}
+$('#session-items').addEventListener('click', e=>{
+  const rm = e.target.closest('[data-rm]');
+  if(rm){ session = session.filter(id=>id!==rm.dataset.rm); renderSession(); if(currentDetail) openDetail(currentDetail); return; }
+  const it = e.target.closest('[data-id]');
+  if(it){ const x = EX.find(v=>v.id===it.dataset.id); if(x) openDetail(x); }
+});
+$('#session-clear').onclick = ()=>{ session=[]; renderSession(); if(currentDetail) openDetail(currentDetail); };
+$('#session-export').onclick = ()=>{
+  const list = sessionExercises();
+  const out = {
+    name: $('#session-name').value || 'Untitled session',
+    created_at: new Date().toISOString(),
+    exercise_count: list.length,
+    muscle_activation: computeHeat(list),
+    exercises: list.map(x=>({id:x.id,name:x.name,category:x.category,equipment:x.equipment,muscle_group:x.muscle_group,secondary_muscles:x.secondary_muscles,gif_url:x.gif_url,image:x.image}))
+  };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+  a.download = (out.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()||'session')+'.json';
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('#session-toggle').onclick = ()=>{
+  const open = $('#session').classList.toggle('open');
+  $('#session-toggle').classList.toggle('active',open);
+  $('#session-toggle').setAttribute('aria-pressed',String(open));
+};
+function setHeatSource(src){
+  heatSource = src;
+  $('#hs-lib').classList.toggle('on',src==='lib');
+  $('#hs-ses').classList.toggle('on',src==='ses');
+  $('#hs-lib').setAttribute('aria-pressed',String(src==='lib'));
+  $('#hs-ses').setAttribute('aria-pressed',String(src==='ses'));
+  sceneHooks.applyHeat && sceneHooks.applyHeat();
+}
+$('#hs-lib').onclick = ()=>setHeatSource('lib');
+$('#hs-ses').onclick = ()=>setHeatSource('ses');
+
+function wireUI(){
+  const rail=$('#rail'), rt=$('#rail-toggle'), scrim=$('#scrim');
+  const syncRail=()=>{
+    const open=!rail.classList.contains('hidden');
+    rt.setAttribute('aria-expanded', String(open));
+    if(scrim) scrim.classList.toggle('on', open);
+  };
+  rt.onclick = ()=>{ rail.classList.toggle('hidden'); syncRail(); };
+  if(scrim) scrim.onclick = ()=>{ rail.classList.add('hidden'); syncRail(); };
+  if(innerWidth<760) rail.classList.add('hidden');
+  syncRail();
+  document.addEventListener('keydown',(e)=>{
+    if(e.key!=='Escape')return;
+    const d=$('#detail'); if(d.classList.contains('open')){ d.classList.remove('open'); releaseTrap(); return; }
+    const f=$('#focusbar'); if(f.classList.contains('open')){ $('#focus-close').click(); return; }
+    const s=$('#session'); if(s.classList.contains('open')){ $('#session-toggle').click(); }
+  });
+  $('#focus-scroll').addEventListener('keydown',(e)=>{
+    if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+    const cards=[...$('#focus-scroll').querySelectorAll('.fcard')]; if(!cards.length)return;
+    const i=cards.indexOf(document.activeElement); const n=e.key==='ArrowRight'?Math.min(i+1,cards.length-1):Math.max(i-1,0);
+    cards.forEach(c=>c.tabIndex=-1); cards[n].tabIndex=0; cards[n].focus(); e.preventDefault();
+  });
+}
+
+/* =========================================================
+   THE SCENE
+   ========================================================= */
+const sceneHooks = {};   // functions the UI can call into the 3D world
+
+function initScene(THREE, ADDONS){
+  const {OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass} = ADDONS;
+
+  /* ----- renderer / camera ----- */
+  const stage = $('#stage');
+  const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060A12);
+  scene.fog = new THREE.FogExp2(0x060A12, 0.012);
+
+  const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, .1, 400);
+  const HOME = new THREE.Vector3(0, 5.2, 26);
+  camera.position.copy(HOME);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0,3.6,0);
+  controls.enableDamping = true; controls.dampingFactor = .06;
+  controls.minDistance = 6; controls.maxDistance = 70;
+  controls.enablePan = false;
+
+  /* ----- lights ----- */
+  scene.add(new THREE.AmbientLight(0x33415C, .9));
+  const key = new THREE.DirectionalLight(0x9FB4DC, 1.1); key.position.set(6,12,8); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xFF8C42, .35); rim.position.set(-8,4,-10); scene.add(rim);
+
+  /* ----- starfield dust ----- */
+  {
+    const n = 900, pos = new Float32Array(n*3);
+    for(let i=0;i<n;i++){
+      const r = 60+Math.random()*120, th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+      pos[i*3]=r*Math.sin(ph)*Math.cos(th); pos[i*3+1]=r*Math.cos(ph)*.6+4; pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x3A4C6E,size:.35,sizeAttenuation:true,transparent:true,opacity:.7})));
+  }
+
+  /* ----- ground disc ----- */
+  {
+    const disc = new THREE.Mesh(
+      new THREE.RingGeometry(2.2, 9, 96),
+      new THREE.MeshBasicMaterial({color:0x14213A, transparent:true, opacity:.35, side:THREE.DoubleSide})
+    );
+    disc.rotation.x = -Math.PI/2; disc.position.y = 0.01; scene.add(disc);
+    const disc2 = new THREE.Mesh(
+      new THREE.RingGeometry(9.4, 9.5, 96),
+      new THREE.MeshBasicMaterial({color:0x2A3C5E, transparent:true, opacity:.5, side:THREE.DoubleSide})
+    );
+    disc2.rotation.x = -Math.PI/2; disc2.position.y = 0.01; scene.add(disc2);
+  }
+
+  /* =========================================================
+     THE THERMAL BODY (procedural, region meshes)
+     ========================================================= */
+  const COLD = new THREE.Color(0x22334F);
+  const EMBR = new THREE.Color(0xE86A2B);
+  const HOT  = new THREE.Color(0xFFEDCB);
+  function thermal(t){  // 0..1 → color
+    const c = new THREE.Color();
+    if(t<.55) c.lerpColors(COLD, EMBR, t/.55);
+    else c.lerpColors(EMBR, HOT, (t-.55)/.45);
+    return c;
+  }
+
+  const body = new THREE.Group();
+  scene.add(body);
+  const regionMat = {}, regionMeshes = {};
+
+  function mat(region){
+    if(!regionMat[region]){
+      regionMat[region] = new THREE.MeshStandardMaterial({
+        color:0x101826, roughness:.45, metalness:.15,
+        emissive:COLD.clone(), emissiveIntensity:.25
+      });
+    }
+    return regionMat[region];
+  }
+  function part(region, geo, x,y,z, rx=0,ry=0,rz=0, mirror=false){
+    const make = (sx)=>{
+      const m = new THREE.Mesh(geo, mat(region));
+      m.position.set(x*sx,y,z); m.rotation.set(rx,ry,rz*sx);
+      m.userData.region = region;
+      body.add(m); (regionMeshes[region] ||= []).push(m);
+    };
+    make(1); if(mirror) make(-1);
+  }
+  const cap = (r,l)=>new THREE.CapsuleGeometry(r,l,6,14);
+  const sph = (r)=>new THREE.SphereGeometry(r,20,16);
+
+  /* neutral parts (head, pelvis core, joints) */
+  const neutral = new THREE.MeshStandardMaterial({color:0x0E1522,roughness:.5,metalness:.2,emissive:0x16233B,emissiveIntensity:.35});
+  const addN = (geo,x,y,z)=>{ const m=new THREE.Mesh(geo,neutral); m.position.set(x,y,z); body.add(m); };
+  addN(sph(.5), 0, 7.05, 0);                       // head
+  addN(new THREE.CylinderGeometry(.62,.72,.5,16), 0, 3.32, 0); // pelvis block
+
+  /* regions — a stylized hologram figure ~7.5u tall */
+  part('neck',   cap(.16,.3),   0, 6.42, 0);
+  part('traps',  cap(.17,.55),  .52, 6.02, -.06, 0,0, 1.05, true);
+  part('delts',  sph(.34),      1.06, 5.72, 0, 0,0,0, true);
+  part('chest',  sph(.5),       .44, 5.32, .3, 0,0,0, true);
+  part('back',   cap(.34,1.0),  .42, 4.9, -.3, 0,0,.12, true);
+  part('lowerback', cap(.2,.5), 0, 3.95, -.32, 0,0,Math.PI/2);
+  part('abs',    cap(.3,1.0),   0, 4.35, .36);
+  part('obliques',cap(.16,.85), .5, 4.3, .12, 0,0,.1, true);
+  part('hips',   cap(.17,.4),   .3, 3.35, .3, .5,0,.35, true);
+  part('biceps', cap(.16,.55),  1.28, 4.85, .14, 0,0,.08, true);
+  part('triceps',cap(.17,.6),   1.34, 4.8, -.14, 0,0,.08, true);
+  part('forearms',cap(.13,.65), 1.48, 3.75, .02, 0,0,.12, true);
+  addN(sph(.14), 1.62, 3.1, .05); addN(sph(.14), -1.62, 3.1, .05); // hands
+  part('glutes', sph(.36),      .34, 3.0, -.34, 0,0,0, true);
+  part('quads',  cap(.26,1.05), .44, 2.15, .14, 0,0,.02, true);
+  part('hams',   cap(.23,.95),  .44, 2.2, -.18, 0,0,.02, true);
+  part('calves', cap(.17,.75),  .44, .85, -.08, 0,0,0, true);
+  addN(new THREE.BoxGeometry(.3,.16,.62), .44, .1, .12); addN(new THREE.BoxGeometry(.3,.16,.62), -.44, .1, .12); // feet
+
+  /* wireframe halo around body */
+  {
+    const halo = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.9,1.9,7.6,40,1,true),
+      new THREE.MeshBasicMaterial({color:0x1C2B45,wireframe:true,transparent:true,opacity:.16})
+    );
+    halo.position.y = 3.8; body.add(halo);
+  }
+
+  /* heat application */
+  let heatTargets = Object.fromEntries(REGIONS.map(r=>[r,0]));
+  let heatCurrent = Object.fromEntries(REGIONS.map(r=>[r,0]));
+  const pulse = Object.fromEntries(REGIONS.map(r=>[r,0]));
+
+  sceneHooks.applyHeat = ()=>{
+    const src = heatSource==='ses' ? sessionExercises() : EX.filter(matchesFilters);
+    heatTargets = computeHeat(src);
+  };
+  sceneHooks.pulseRegion = (r)=>{ pulse[r] = 1.6; };
+  sceneHooks.applyHeat();
+
+  /* =========================================================
+     THE GALAXY (instanced nodes, one per exercise)
+     ========================================================= */
+  const N = EX.length;
+  const nodeGeo = new THREE.IcosahedronGeometry(.16, 1);
+  const nodeMat = new THREE.MeshStandardMaterial({roughness:.35, metalness:.1, emissive:0xffffff, emissiveIntensity:.55});
+  const nodes = new THREE.InstancedMesh(nodeGeo, nodeMat, N);
+  nodes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(nodes);
+
+  /* cluster centers — one direction per region, fibonacci-ish ring layout */
+  const clusterCenter = {};
+  REGIONS.forEach((r,i)=>{
+    const t = i/REGIONS.length * Math.PI*2;
+    const y = 2.2 + 5.4*Math.abs(Math.sin(i*2.399));            // varied heights
+    const rad = 15 + 4*Math.sin(i*1.7);
+    clusterCenter[r] = new THREE.Vector3(Math.cos(t)*rad, y, Math.sin(t)*rad);
+  });
+  const OTHER = new THREE.Vector3(0, 11.5, 0);
+
+  /* per-node state */
+  const home = new Float32Array(N*3);      // galaxy position
+  const posC = new Float32Array(N*3);      // current
+  const posT = new Float32Array(N*3);      // target
+  const sclC = new Float32Array(N).fill(1);
+  const sclT = new Float32Array(N).fill(1);
+  const phase = new Float32Array(N);
+  const nodeRegion = new Array(N);
+  const dummy = new THREE.Object3D();
+  const colA = new THREE.Color(), baseColors = new Array(N);
+
+  function gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)*1.35; }
+  for(let i=0;i<N;i++){
+    const x = EX[i];
+    const r = primaryRegion(x);
+    nodeRegion[i] = r;
+    const c = r ? clusterCenter[r] : OTHER;
+    home[i*3]   = c.x + gauss()*2.6;
+    home[i*3+1] = Math.max(.6, c.y + gauss()*1.7);
+    home[i*3+2] = c.z + gauss()*2.6;
+    posC[i*3]=posT[i*3]=home[i*3]; posC[i*3+1]=posT[i*3+1]=home[i*3+1]; posC[i*3+2]=posT[i*3+2]=home[i*3+2];
+    phase[i] = Math.random()*Math.PI*2;
+    /* node color: thermal tint by how "hot" its region is in the library */
+    baseColors[i] = new THREE.Color(0x8FA6C8);
+  }
+  function paintNodeBase(){
+    const libHeat = computeHeat(EX);
+    for(let i=0;i<N;i++){
+      const r = nodeRegion[i];
+      const t = r ? libHeat[r] : .1;
+      baseColors[i] = thermal(.15 + t*.8);
+    }
+  }
+  paintNodeBase();
+
+  let dimSet = null;      // Set of indices to dim (filter miss), null = none
+  let focusSet = null;    // Set of indices in focus ring
+
+  function retarget(){
+    /* compute targets from filters + focus */
+    const vis = [];
+    dimSet = (filters.category.size||filters.equipment.size) ? new Set() : null;
+    for(let i=0;i<N;i++){
+      const ok = matchesFilters(EX[i]);
+      if(dimSet && !ok) dimSet.add(i);
+      if(ok) vis.push(i);
+    }
+    $('#cr-vis').textContent = vis.length;
+
+    if(focusRegion){
+      const inFocus = [];
+      for(let i=0;i<N;i++){
+        if(dimSet && dimSet.has(i)) continue;
+        if(regionsOf(EX[i]).has(focusRegion)) inFocus.push(i);
+      }
+      focusSet = new Set(inFocus);
+      /* ring around the body */
+      const R = Math.max(7.5, 4 + inFocus.length*.055);
+      inFocus.forEach((idx,k)=>{
+        const a = k/inFocus.length * Math.PI*2;
+        posT[idx*3]   = Math.cos(a)*R;
+        posT[idx*3+1] = 4.4 + Math.sin(k*.7)*.5;
+        posT[idx*3+2] = Math.sin(a)*R;
+        sclT[idx] = 1.7;
+      });
+      for(let i=0;i<N;i++){
+        if(focusSet.has(i)) continue;
+        posT[i*3]=home[i*3]*1.35; posT[i*3+1]=home[i*3+1]*1.15; posT[i*3+2]=home[i*3+2]*1.35;
+        sclT[i] = (dimSet&&dimSet.has(i)) ? .18 : .45;
+      }
+      openFocusBar(inFocus);
+    }else{
+      focusSet = null;
+      for(let i=0;i<N;i++){
+        posT[i*3]=home[i*3]; posT[i*3+1]=home[i*3+1]; posT[i*3+2]=home[i*3+2];
+        sclT[i] = (dimSet&&dimSet.has(i)) ? .22 : 1;
+      }
+    }
+    animating = true;
+  }
+
+  onFiltersChanged = ()=>{ retarget(); sceneHooks.applyHeat(); };
+
+  /* =========================================================
+     Focus bar (cards with lazy GIFs)
+     ========================================================= */
+  const gifObserver = new IntersectionObserver((ents)=>{
+    for(const e of ents){
+      if(e.isIntersecting){
+        const img = e.target.querySelector('img');
+        if(img && img.dataset.gif && img.src !== img.dataset.gif){
+          const pre = new Image();
+          pre.onload = ()=>{ img.src = img.dataset.gif; };
+          pre.onerror = ()=>{};
+          pre.src = img.dataset.gif;
+        }
+      }
+    }
+  },{root:$('#focus-scroll'),rootMargin:'200px'});
+
+  function openFocusBar(indices){
+    $('#focus-muscle').textContent = REGION_LABEL[focusRegion] || focusRegion;
+    $('#focus-count').textContent = indices.length+' exercises · '+(filters.category.size||filters.equipment.size?'filtered':'all equipment');
+    const wrap = $('#focus-scroll');
+    wrap.innerHTML = '';
+    gifObserver.disconnect();
+    for(const i of indices){
+      const x = EX[i];
+      const card = document.createElement('div');
+      card.className = 'fcard'; card.dataset.i = i;
+      card.setAttribute('role','listitem'); card.tabIndex = -1;
+      card.innerHTML = `<div class="thumb skeleton"><img src="${x.image}" data-gif="${x.gif_url}" alt="${x.name}" loading="lazy"></div>
+        <div class="fc-name">${x.name}</div><div class="fc-eq">${x.equipment}</div>`;
+      card.onclick = ()=>openDetail(x);
+      card.onkeydown = (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openDetail(x); } };
+      const _cimg=card.querySelector('img');
+      _cimg.addEventListener('load',()=>{ const th=card.querySelector('.thumb'); if(th) th.classList.remove('skeleton'); },{once:true});
+      _cimg.addEventListener('error',()=>{ const th=card.querySelector('.thumb'); if(th){ th.classList.remove('skeleton'); th.classList.add('broken'); } _cimg.style.display='none'; },{once:true});
+      wrap.appendChild(card);
+      gifObserver.observe(card);
+    }
+    const _first=wrap.querySelector('.fcard'); if(_first) _first.tabIndex=0;
+    updateEmptyState(wrap, indices.length);
+    $('#focusbar').classList.add('open');
+  }
+  function releaseFocus(){
+    focusRegion = null;
+    $('#focusbar').classList.remove('open');
+    retarget();
+  }
+  $('#focus-close').onclick = releaseFocus;
+
+  /* =========================================================
+     Picking (muscles + nodes)
+     ========================================================= */
+  const ray = new THREE.Raycaster();
+  ray.params.Mesh = {}; // default
+  const mouse = new THREE.Vector2();
+  const tip = $('#tip');
+  let hoverNode = -1, hoverRegion = null;
+  let downAt = null;
+
+  function pick(ev){
+    const x = (ev.clientX/innerWidth)*2-1, y = -(ev.clientY/innerHeight)*2+1;
+    mouse.set(x,y); ray.setFromCamera(mouse,camera);
+    const hitN = ray.intersectObject(nodes,false)[0];
+    let node = -1, region = null;
+    if(hitN && hitN.instanceId!=null && sclC[hitN.instanceId] > .35) node = hitN.instanceId;
+    if(node<0){
+      const hitB = ray.intersectObjects(body.children,false)[0];
+      if(hitB && hitB.object.userData.region) region = hitB.object.userData.region;
+    }
+    return {node,region};
+  }
+
+  renderer.domElement.addEventListener('pointermove', ev=>{
+    if(downAt) return;
+    const {node,region} = pick(ev);
+    hoverNode = node; hoverRegion = region;
+    if(node>=0){
+      const x = EX[node];
+      tip.style.display='block';
+      tip.style.left = Math.min(innerWidth-250, ev.clientX+14)+'px';
+      tip.style.top  = Math.max(8, ev.clientY-14)+'px';
+      tip.querySelector('.t-name').textContent = x.name;
+      tip.querySelector('.t-meta').textContent = x.muscle_group+' · '+x.equipment;
+      renderer.domElement.style.cursor='pointer';
+    }else if(region){
+      tip.style.display='block';
+      tip.style.left = Math.min(innerWidth-250, ev.clientX+14)+'px';
+      tip.style.top  = Math.max(8, ev.clientY-14)+'px';
+      const cnt = EX.filter(e=>regionsOf(e).has(region)).length;
+      tip.querySelector('.t-name').textContent = REGION_LABEL[region];
+      tip.querySelector('.t-meta').textContent = cnt+' exercises — click to focus';
+      renderer.domElement.style.cursor='pointer';
+    }else{
+      tip.style.display='none';
+      renderer.domElement.style.cursor='grab';
+    }
+  });
+  renderer.domElement.addEventListener('pointerdown', ev=>{ downAt = [ev.clientX,ev.clientY]; });
+  renderer.domElement.addEventListener('pointerup', ev=>{
+    const moved = downAt && (Math.abs(ev.clientX-downAt[0])+Math.abs(ev.clientY-downAt[1]) > 6);
+    downAt = null;
+    if(moved) return;                      // was a drag/orbit
+    dismissCue();
+    const {node,region} = pick(ev);
+    if(node>=0){ openDetail(EX[node]); return; }
+    if(region){ focusRegion = region; sceneHooks.pulseRegion(region); retarget(); return; }
+    if(focusRegion) releaseFocus();
+    else { $('#detail').classList.remove('open'); releaseTrap(); currentDetail=null; }
+  });
+
+  $('#reset-view').onclick = ()=>{
+    camTween = {p0:camera.position.clone(), p1:HOME.clone(), t0:controls.target.clone(), t1:new THREE.Vector3(0,3.6,0), k:0};
+    if(focusRegion) releaseFocus();
+  };
+  let camTween = null;
+
+  /* onboarding cue */
+  let cueGone = false;
+  function dismissCue(){ if(!cueGone){ cueGone=true; $('#cue').classList.add('gone'); } }
+  setTimeout(dismissCue, 9000);
+  controls.addEventListener('start', dismissCue);
+
+  /* =========================================================
+     Post: bloom
+     ========================================================= */
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), .55, .9, .82);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  addEventListener('resize', ()=>{
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight);
+  });
+
+  /* =========================================================
+     Animation loop
+     ========================================================= */
+  let animating = true;
+  const clock = new THREE.Clock();
+  const tmpC = new THREE.Color();
+
+  function frame(){
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), .05);
+    const t = clock.elapsedTime;
+    const ease = REDUCED ? 1 : 1 - Math.pow(.0018, dt);   // spring-ish lerp factor
+
+    /* body idle spin */
+    if(!REDUCED) body.rotation.y += dt*.12;
+
+    /* heat easing + pulse */
+    for(const r of REGIONS){
+      heatCurrent[r] += (heatTargets[r]-heatCurrent[r]) * (REDUCED?1:Math.min(1,dt*3));
+      if(pulse[r]>0) pulse[r] = Math.max(0, pulse[r]-dt*2.2);
+      const h = Math.min(1, heatCurrent[r] + pulse[r]*.5);
+      const m = regionMat[r];
+      if(m){
+        m.emissive.copy(thermal(h));
+        m.emissiveIntensity = .18 + h*1.5 + pulse[r]*.8;
+      }
+    }
+
+    /* node movement */
+    let still = true;
+    for(let i=0;i<N;i++){
+      const b = i*3;
+      posC[b]   += (posT[b]-posC[b])*ease;
+      posC[b+1] += (posT[b+1]-posC[b+1])*ease;
+      posC[b+2] += (posT[b+2]-posC[b+2])*ease;
+      sclC[i]   += (sclT[i]-sclC[i])*ease;
+      if(still && (Math.abs(posT[b]-posC[b])>.01 || Math.abs(sclT[i]-sclC[i])>.005)) still=false;
+
+      const bob = REDUCED ? 0 : Math.sin(t*.8 + phase[i])*.12;
+      dummy.position.set(posC[b], posC[b+1]+bob, posC[b+2]);
+      const s = Math.max(.02, sclC[i]);
+      dummy.scale.setScalar(s * (hoverNode===i ? 1.45 : 1));
+      dummy.rotation.set(0, t*.3+phase[i], 0);
+      dummy.updateMatrix();
+      nodes.setMatrixAt(i,dummy.matrix);
+
+      tmpC.copy(baseColors[i]);
+      if(dimSet && dimSet.has(i)) tmpC.multiplyScalar(.28);
+      if(focusSet && focusSet.has(i)) tmpC.lerp(HOT,.25);
+      if(hoverNode===i) tmpC.lerp(HOT,.5);
+      nodes.setColorAt(i,tmpC);
+    }
+    nodes.instanceMatrix.needsUpdate = true;
+    if(nodes.instanceColor) nodes.instanceColor.needsUpdate = true;
+    animating = !still;
+
+    /* camera tween */
+    if(camTween){
+      camTween.k = Math.min(1, camTween.k + dt*1.6);
+      const k = 1-Math.pow(1-camTween.k,3);
+      camera.position.lerpVectors(camTween.p0,camTween.p1,k);
+      controls.target.lerpVectors(camTween.t0,camTween.t1,k);
+      if(camTween.k>=1) camTween=null;
+    }
+
+    controls.update();
+    composer.render();
+  }
+
+  /* init instance colors before first frame */
+  for(let i=0;i<N;i++){ nodes.setColorAt(i, baseColors[i]); }
+  nodes.instanceColor.needsUpdate = true;
+
+  retarget();
+  frame();
+  setLoad(1,'READY');
+  setTimeout(()=>$('#loader').classList.add('done'), 350);
+}
+
+/* =========================================================
+   2D fallback (no WebGL)
+   ========================================================= */
+function initFallback(){
+  $('#fallback').classList.add('on');
+  $('#cue').style.display='none';
+  const grid = $('#fb-grid');
+  function render(){
+    const list = EX.filter(matchesFilters);
+    $('#cr-vis').textContent = list.length;
+    grid.innerHTML = list.map(x=>`
+      <div class="fcard" data-id="${x.id}" tabindex="0" role="button" aria-label="${x.name}" style="flex:none">
+        <div class="thumb" style="width:100%;height:150px"><img src="${x.image}" alt="${x.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover"></div>
+        <div class="fc-name">${x.name}</div><div class="fc-eq">${x.muscle_group} · ${x.equipment}</div>
+      </div>`).join('');
+    updateEmptyState(grid, list.length);
+  }
+  grid.addEventListener('click', e=>{
+    const c = e.target.closest('[data-id]'); if(!c) return;
+    const x = EX.find(v=>v.id===c.dataset.id); if(x) openDetail(x);
+  });
+  grid.addEventListener('keydown', e=>{
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    const c = e.target.closest('[data-id]'); if(!c) return;
+    e.preventDefault(); const x = EX.find(v=>v.id===c.dataset.id); if(x) openDetail(x);
+  });
+  onFiltersChanged = render;
+  render();
+  setLoad(1,'READY');
+  setTimeout(()=>$('#loader').classList.add('done'), 350);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# heavy / unrelated
+open-design/
+node_modules/
+
+# local artifacts
+index.html.bak-*
+myoverse-app.zip
+*.log
+
+# vercel link metadata
+.vercel
