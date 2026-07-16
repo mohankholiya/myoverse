@@ -215,6 +215,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visib
   overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:14px;position:relative;box-shadow:var(--sh-inset);
 }
 #detail-media img{width:100%;height:100%;object-fit:contain}
+#detail-media canvas{display:block;width:100%;height:100%}
 #detail-name{font-size:var(--fs-xl);font-weight:600;text-transform:capitalize;line-height:1.25;margin-bottom:10px}
 .d-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 .d-chip{
@@ -576,6 +577,7 @@ async function loadData(){
     const {UnrealBloomPass} = await import('three/addons/postprocessing/UnrealBloomPass.js');
     const {OutputPass} = await import('three/addons/postprocessing/OutputPass.js');
     initScene(THREE,{OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass});
+    initDetailStage(THREE);
   }catch(e){
     console.warn('3D unavailable, using fallback:', e);
     initFallback();
@@ -687,7 +689,7 @@ function updateEmptyState(container,count){
 function openDetail(x){
   currentDetail = x;
   $('#detail-id').textContent = 'EX '+x.id;
-  $('#detail-media').className = 'placeholder';
+  if(detailStage) detailStage.show(x); else $('#detail-media').className='placeholder';
   $('#detail-name').textContent = x.name;
   const prim = primaryRegion(x);
   const chips = [
@@ -806,6 +808,137 @@ function wireUI(){
    THE SCENE
    ========================================================= */
 const sceneHooks = {};   // functions the UI can call into the 3D world
+
+/* =========================================================
+   Shared thermal-body builder (used by the detail mini-stage)
+   ========================================================= */
+function buildThermalBody(THREE, halo){
+  const body = new THREE.Group();
+  const regionMat = {}, regionMeshes = {};
+  function mat(region){
+    if(!regionMat[region]){
+      regionMat[region] = new THREE.MeshStandardMaterial({
+        color:0x101826, roughness:.45, metalness:.15,
+        emissive:0x22334F, emissiveIntensity:.25
+      });
+    }
+    return regionMat[region];
+  }
+  function part(region, geo, x,y,z, rx=0,ry=0,rz=0, mirror=false){
+    const make = (sx)=>{ const m=new THREE.Mesh(geo,mat(region)); m.position.set(x*sx,y,z); m.rotation.set(rx,ry,rz*sx); m.userData.region=region; body.add(m); (regionMeshes[region]||=[]).push(m); };
+    make(1); if(mirror) make(-1);
+  }
+  const cap=(r,l)=>new THREE.CapsuleGeometry(r,l,6,14);
+  const sph=(r)=>new THREE.SphereGeometry(r,20,16);
+  const neutral=new THREE.MeshStandardMaterial({color:0x0E1522,roughness:.5,metalness:.2,emissive:0x16233B,emissiveIntensity:.35});
+  const addN=(geo,x,y,z)=>{ const m=new THREE.Mesh(geo,neutral); m.position.set(x,y,z); body.add(m); };
+  addN(sph(.5),0,7.05,0);
+  addN(new THREE.CylinderGeometry(.62,.72,.5,16),0,3.32,0);
+  part('neck',   cap(.16,.3),   0, 6.42, 0);
+  part('traps',  cap(.17,.55),  .52, 6.02, -.06, 0,0, 1.05, true);
+  part('delts',  sph(.34),      1.06, 5.72, 0, 0,0,0, true);
+  part('chest',  sph(.5),       .44, 5.32, .3, 0,0,0, true);
+  part('back',   cap(.34,1.0),  .42, 4.9, -.3, 0,0,.12, true);
+  part('lowerback', cap(.2,.5), 0, 3.95, -.32, 0,0,Math.PI/2);
+  part('abs',    cap(.3,1.0),   0, 4.35, .36);
+  part('obliques',cap(.16,.85), .5, 4.3, .12, 0,0,.1, true);
+  part('hips',   cap(.17,.4),   .3, 3.35, .3, .5,0,.35, true);
+  part('biceps', cap(.16,.55),  1.28, 4.85, .14, 0,0,.08, true);
+  part('triceps',cap(.17,.6),   1.34, 4.8, -.14, 0,0,.08, true);
+  part('forearms',cap(.13,.65), 1.48, 3.75, .02, 0,0,.12, true);
+  addN(sph(.14), 1.62, 3.1, .05); addN(sph(.14), -1.62, 3.1, .05);
+  part('glutes', sph(.36),      .34, 3.0, -.34, 0,0,0, true);
+  part('quads',  cap(.26,1.05), .44, 2.15, .14, 0,0,.02, true);
+  part('hams',   cap(.23,.95),  .44, 2.2, -.18, 0,0,.02, true);
+  part('calves', cap(.17,.75),  .44, .85, -.08, 0,0,0, true);
+  addN(new THREE.BoxGeometry(.3,.16,.62), .44, .1, .12); addN(new THREE.BoxGeometry(.3,.16,.62), -.44, .1, .12);
+  if(halo){
+    const h=new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,7.6,40,1,true), new THREE.MeshBasicMaterial({color:0x1C2B45,wireframe:true,transparent:true,opacity:.16}));
+    h.position.y=3.8; body.add(h);
+  }
+  return {body, regionMat, regionMeshes};
+}
+
+/* =========================================================
+   Detail mini-stage: animated per-exercise thermal body
+   (original visuals — no third-party media, zero license risk)
+   ========================================================= */
+let detailStage = null;
+function initDetailStage(THREE){
+  const host = $('#detail-media');
+  if(!host) return;
+  host.className = '';
+  host.innerHTML = '';
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  const canvas = renderer.domElement;
+  canvas.style.cssText = 'display:block;width:100%;height:100%';
+  host.appendChild(canvas);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38,1,.1,100);
+  scene.add(new THREE.AmbientLight(0x33415C,.95));
+  const key=new THREE.DirectionalLight(0x9FB4DC,1.15); key.position.set(5,9,6); scene.add(key);
+  const rim=new THREE.DirectionalLight(0xFF8C42,.32); rim.position.set(-6,3,-7); scene.add(rim);
+
+  const {body, regionMat} = buildThermalBody(THREE, false);
+  scene.add(body);
+
+  const COLD=new THREE.Color(0x22334F), EMBR=new THREE.Color(0xE86A2B), HOT=new THREE.Color(0xFFEDCB);
+  const thermal=(t)=>{ const c=new THREE.Color(); if(t<.55)c.lerpColors(COLD,EMBR,t/.55); else c.lerpColors(EMBR,HOT,(t-.55)/.45); return c; };
+
+  const cur=Object.fromEntries(REGIONS.map(r=>[r,0]));
+  let target=Object.fromEntries(REGIONS.map(r=>[r,0]));
+  let focusPoint=new THREE.Vector3(0,4,0), focusRadius=8.5, az=0, t0=0;
+  let raf=null, running=false;
+  const clock=new THREE.Clock();
+
+  function regionCentroid(r){
+    let n=0,x=0,y=0,z=0;
+    body.traverse(o=>{ if(o.isMesh && o.userData.region===r){ n++; x+=o.position.x; y+=o.position.y; z+=o.position.z; } });
+    return n ? new THREE.Vector3(x/n,y/n,z/n) : null;
+  }
+  function resize(){
+    const s = Math.max(64, host.clientWidth || 300);
+    renderer.setSize(s, s, false);
+    camera.aspect = 1; camera.updateProjectionMatrix();
+  }
+  function show(x){
+    const prim = primaryRegion(x);
+    const regs = regionsOf(x);
+    for(const r of REGIONS) target[r]=0;
+    if(!regs.size){ for(const r of REGIONS) target[r]=0.22; }
+    else { for(const r of regs) target[r] = r===prim ? 1 : 0.45; }
+    focusPoint = (prim && regionCentroid(prim)) || new THREE.Vector3(0,4,0);
+    focusRadius = prim ? 4.7 : 8.5;
+    resize(); start();
+  }
+  function frame(){
+    raf = requestAnimationFrame(frame);
+    if(!$('#detail').classList.contains('open')){ stop(); return; }
+    const dt = Math.min(clock.getDelta(),.05);
+    t0 += dt; az += dt*(REDUCED?0:.35);
+    const pulse = 0.5+0.5*Math.sin(t0*2.4);
+    for(const r of REGIONS){
+      cur[r] += (target[r]-cur[r])*Math.min(1,dt*4);
+      const m = regionMat[r]; if(!m) continue;
+      const base = cur[r];
+      const amp = REDUCED ? 0 : (base>=0.9?0.42 : base>0?0.2 : 0);
+      const h = Math.max(0, Math.min(1, base + (amp?(pulse-0.5)*2*amp:0)));
+      m.emissive.copy(thermal(h));
+      m.emissiveIntensity = base>0 ? (.25+h*1.5) : .1;
+    }
+    camera.position.set(focusPoint.x+Math.cos(az)*focusRadius, focusPoint.y+1.4, focusPoint.z+Math.sin(az)*focusRadius);
+    camera.lookAt(focusPoint);
+    renderer.render(scene,camera);
+  }
+  function start(){ if(!running){ running=true; clock.getDelta(); raf=requestAnimationFrame(frame); } }
+  function stop(){ running=false; if(raf){ cancelAnimationFrame(raf); raf=null; } }
+
+  addEventListener('resize', resize);
+  resize();
+  detailStage = { show, start, stop, resize };
+}
 
 function initScene(THREE, ADDONS){
   const {OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass} = ADDONS;
